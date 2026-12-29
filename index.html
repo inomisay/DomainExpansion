@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Domain Expansion · MotionTracker</title>
+  <meta name="description" content="Make Jujutsu Kaisen hand signs in front of your camera and open a domain. Hand tracking runs in your browser with MediaPipe.">
+  <meta name="theme-color" content="#0d0b12">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="stage" aria-hidden="true"></canvas>
+  <video id="cam" playsinline muted aria-hidden="true"></video>
+
+  <!-- 1. Start -->
+  <section id="intro" class="screen active">
+    <div class="intro-inner">
+      <p class="kanji-title" lang="ja">領域展開</p>
+      <h1>Domain Expansion</h1>
+      <p class="lead">Make a character's hand sign in front of your camera, hold it, and the domain opens around you. Megumi can also summon his nine shikigami.</p>
+      <button id="start" class="primary" type="button">Turn on the camera</button>
+      <p id="start-status" class="status" role="status"></p>
+      <ul class="facts">
+        <li>The camera picture stays in this browser. Nothing is recorded or sent anywhere.</li>
+        <li>Works best on a laptop or desktop with good light on your hands.</li>
+      </ul>
+    </div>
+    <p class="fan-note">Unofficial, non-commercial fan project. Jujutsu Kaisen and its characters belong to Gege Akutami, Shueisha and MAPPA. Pictures and videos made with Gemini. Built by <a href="https://inomisay.pages.dev" target="_blank" rel="noopener">Yasamin Valishariatpanahi</a>.</p>
+  </section>
+
+  <!-- 2. Pick a character -->
+  <section id="home" class="screen" aria-label="Pick a character">
+    <header class="home-head">
+      <p class="kanji-title" lang="ja">領域展開</p>
+      <h1>Domain Expansion</h1>
+      <p class="hint">Pinch a card, point at it and hold, or click it. Keys 1–6 work too.</p>
+    </header>
+    <div id="cards" class="cards"></div>
+    <p class="fan-note">Unofficial fan project · Jujutsu Kaisen © Gege Akutami / Shueisha</p>
+  </section>
+
+  <!-- 3. A character -->
+  <section id="character" class="screen" aria-label="Character">
+    <aside id="panel" class="panel">
+      <button id="back" class="back pickable" type="button" data-pick>← All characters</button>
+      <h2 id="char-name"></h2>
+      <p id="char-tag" class="tag"></p>
+      <ol id="entries" class="entries"></ol>
+      <figure class="howto">
+        <img id="howto-img" alt="">
+        <figcaption id="howto-title"></figcaption>
+      </figure>
+      <ol id="howto-steps" class="steps"></ol>
+      <p id="howto-note" class="note"></p>
+      <details id="teach" class="teach">
+        <summary>Teach it your way</summary>
+        <p>If the sign doesn't catch, record your own samples. Press the button, make the sign, and keep it there for 3 seconds while moving your hands a little.</p>
+        <div class="teach-row">
+          <button id="record" type="button">Record samples</button>
+          <button id="undo" type="button" class="ghost">Remove last</button>
+        </div>
+        <p id="sample-count" class="status" role="status"></p>
+      </details>
+    </aside>
+
+    <div id="pill" class="pill" hidden>
+      <strong id="pill-name"></strong>
+      <span id="pill-how"></span>
+      <span class="bar"><span id="pill-bar"></span></span>
+    </div>
+
+    <div id="domain-text" class="domain-text" hidden>
+      <p class="small" lang="ja">領域展開</p>
+      <p id="domain-kanji" class="big" lang="ja"></p>
+      <p id="domain-name" class="name"></p>
+    </div>
+
+    <video id="summon" class="summon" playsinline preload="none"></video>
+    <p id="summon-name" class="summon-name" hidden></p>
+
+    <div class="corner">
+      <button id="sound" type="button" class="ghost" aria-pressed="true">Sound on</button>
+      <span id="no-hands" class="status"></span>
+    </div>
+  </section>
+
+  <div id="cursor" class="cursor" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="ring" cx="20" cy="20" r="16"/><circle class="fill" cx="20" cy="20" r="16"/></svg></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
