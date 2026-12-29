@@ -76,6 +76,7 @@
       <p id="domain-name" class="name"></p>
     </div>
 
+    <video id="domainvid" class="hidden-video" muted playsinline loop preload="auto" aria-hidden="true"></video>
     <video id="summon" class="summon" playsinline preload="none"></video>
     <p id="summon-name" class="summon-name" hidden></p>
 
@@ -85,7 +86,7 @@
     </div>
   </section>
 
-  <div id="cursor" class="cursor" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="ring" cx="20" cy="20" r="16"/><circle class="fill" cx="20" cy="20" r="16"/></svg></div>
+  <div id="cursor" class="cursor" hidden><img src="media/cursor.png" alt="" width="80" height="96"><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="ring" cx="20" cy="20" r="16"/><circle class="fill" cx="20" cy="20" r="16"/></svg></div>
   <div id="toast" class="toast" role="status" hidden></div>
 
   <script type="module" src="js/app.js"></script>

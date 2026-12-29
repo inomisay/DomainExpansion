@@ -142,6 +142,7 @@ function openCharacter(c) {
   state.char = c;
   state.entries = c.signs.map((id) => ({ kind: "domain", id, title: SIGNS[id].name }));
   if (c.shikigami) preloadShikigami();
+  for (const id of c.signs) fetch(`media/domains/${slug(SIGNS[id].name)}.mp4`).catch(() => {});
   if (c.shikigami) state.entries.push(...SHIKIGAMI.map((name) => ({ kind: "shikigami", id: name, title: name })));
   state.sel = 0;
   document.documentElement.style.setProperty("--accent", c.accent);
@@ -199,6 +200,7 @@ function updateCount() {
 
 function goHome() {
   stopSummon();
+  $("domainvid").pause();
   stopSounds();
   resetDomain();
   show("home");
@@ -356,6 +358,16 @@ function characterFrame(now, W, H, hands, handsPx, g) {
   if (state.domain) {
     const t = now - state.domainStart;
     FX.domain(ctx, state.domain, W, H, t, t / TIMING.DOMAIN, cam);
+    // your video takes over, the coded effect stays as a faint layer under it
+    const dv = $("domainvid");
+    if (dv.readyState >= 2) {
+      const r = { vw: dv.videoWidth, vh: dv.videoHeight };
+      const sc = Math.max(W / r.vw, H / r.vh);
+      ctx.save();
+      ctx.globalAlpha = 0.85 * Math.min(1, t / 0.8) * Math.min(1, (TIMING.DOMAIN - t) / 0.6);
+      ctx.drawImage(dv, (W - r.vw * sc) / 2, (H - r.vh * sc) / 2, r.vw * sc, r.vh * sc);
+      ctx.restore();
+    }
     drawSkeleton(handsPx, "rgba(255,255,255,0.5)");
     $("pill").hidden = true;
     return;
@@ -391,6 +403,7 @@ function updateDomain(sid, now, dt) {
       state.held = null;
       state.needRelease = true;
       $("domain-text").hidden = true;
+      $("domainvid").pause();
     }
     return;
   }
@@ -424,6 +437,10 @@ function openDomain(id, now) {
   state.domainStart = now;
   if (state.chargeAudio) state.chargeAudio.pause();
   sound(slug(s.name));
+  const dv = $("domainvid");
+  dv.src = `media/domains/${slug(s.name)}.mp4`;
+  dv.currentTime = 0;
+  dv.play().catch(() => {});
   $("domain-kanji").textContent = s.kanji;
   $("domain-name").textContent = s.name;
   const el = $("domain-text");
@@ -501,6 +518,13 @@ function pointerFrame(now, W, H, g) {
   cursorEl.hidden = false;
   cursorEl.style.transform = `translate(${x}px, ${y}px)`;
   cursorEl.classList.toggle("pinched", gestures.pinched);
+  const under = document.elementFromPoint(x, y);
+  if (state.screen === "character" && !(under && under.closest("#panel, .corner"))) {
+    cursorEl.hidden = true;
+    state.dwellTarget = null;
+    clearHover();
+    return;
+  }
   const target = pickableAt(x, y);
   clearHover(target);
   if (target) target.classList.add("hover");
@@ -510,10 +534,12 @@ function pointerFrame(now, W, H, g) {
     if (target !== state.dwellTarget) { state.dwellTarget = target; state.dwellSince = now; }
     const p = Math.min(1, (now - state.dwellSince) / TIMING.DWELL);
     cursorEl.querySelector(".fill").style.strokeDashoffset = String(100.5 * (1 - p));
+    cursorEl.classList.add("dwelling");
     if (p >= 1) { target.click(); state.dwellTarget = null; state.dwellSince = now + 1; }
   } else {
     state.dwellTarget = null;
     cursorEl.querySelector(".fill").style.strokeDashoffset = "100.5";
+    cursorEl.classList.remove("dwelling");
   }
 }
 
