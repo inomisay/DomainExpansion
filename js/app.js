@@ -357,18 +357,18 @@ function characterFrame(now, W, H, hands, handsPx, g) {
   $("character").classList.toggle("immersed", !!(state.domain || state.summon));
   if (state.domain) {
     const t = now - state.domainStart;
-    FX.domain(ctx, state.domain, W, H, t, t / TIMING.DOMAIN, cam);
-    // your video takes over, the coded effect stays as a faint layer under it
+    // your video covers the whole screen; the coded effect only shows until the video is ready
     const dv = $("domainvid");
-    if (dv.readyState >= 2) {
-      const r = { vw: dv.videoWidth, vh: dv.videoHeight };
-      const sc = Math.max(W / r.vw, H / r.vh);
+    const ready = dv.readyState >= 2;
+    const mix = ready ? Math.min(1, (t - (state.videoAt ??= t)) / 0.6) : 0;
+    if (mix < 1) FX.domain(ctx, state.domain, W, H, t, t / TIMING.DOMAIN, cam);
+    if (ready) {
+      const sc = Math.max(W / dv.videoWidth, H / dv.videoHeight);
       ctx.save();
-      ctx.globalAlpha = 0.85 * Math.min(1, t / 0.8) * Math.min(1, (TIMING.DOMAIN - t) / 0.6);
-      ctx.drawImage(dv, (W - r.vw * sc) / 2, (H - r.vh * sc) / 2, r.vw * sc, r.vh * sc);
+      ctx.globalAlpha = mix;
+      ctx.drawImage(dv, (W - dv.videoWidth * sc) / 2, (H - dv.videoHeight * sc) / 2, dv.videoWidth * sc, dv.videoHeight * sc);
       ctx.restore();
     }
-    drawSkeleton(handsPx, "rgba(255,255,255,0.5)");
     $("pill").hidden = true;
     return;
   }
@@ -435,6 +435,7 @@ function openDomain(id, now) {
   const s = SIGNS[id];
   state.domain = id;
   state.domainStart = now;
+  state.videoAt = undefined;
   if (state.chargeAudio) state.chargeAudio.pause();
   sound(slug(s.name));
   const dv = $("domainvid");
