@@ -357,11 +357,14 @@ function characterFrame(now, W, H, hands, handsPx, g) {
   $("character").classList.toggle("immersed", !!(state.domain || state.summon));
   if (state.domain) {
     const t = now - state.domainStart;
-    // your video covers the whole screen; the coded effect only shows until the video is ready
+    // your video covers the whole screen
     const dv = $("domainvid");
     const ready = dv.readyState >= 2;
     const mix = ready ? Math.min(1, (t - (state.videoAt ??= t)) / 0.6) : 0;
-    if (mix < 1) FX.domain(ctx, state.domain, W, H, t, t / TIMING.DOMAIN, cam);
+    if (mix < 1) {   // until the video plays: the camera fades to black, no drawn shapes
+      ctx.fillStyle = `rgba(0,0,0,${Math.min(0.85, t / 0.4)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
     if (ready) {
       const sc = Math.max(W / dv.videoWidth, H / dv.videoHeight);
       ctx.save();
