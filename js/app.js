@@ -3,7 +3,7 @@
 
 import { FilesetResolver, HandLandmarker } from "../vendor/mediapipe/vision_bundle.mjs";
 import { CHARACTERS, SIGNS, SHIKIGAMI, SHIKIGAMI_HINTS, TIMING, slug } from "./data.js";
-import { annotate, detectDomain, detectShikigami, Gestures, Samples } from "./hands.js";
+import { annotate, detectDomain, matchShikigami, Gestures, Samples } from "./hands.js";
 import * as FX from "./effects.js";
 
 const $ = (id) => document.getElementById(id);
@@ -58,6 +58,7 @@ $("start").addEventListener("click", start);
 async function start() {
   const btn = $("start"), status = $("start-status");
   btn.disabled = true;
+  unlockVideo();
   status.textContent = "Asking for the camera…";
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" }, audio: false });
@@ -97,6 +98,22 @@ async function start() {
   requestAnimationFrame(loop);
 }
 
+// Phones and Safari only let a video play with sound if it was started from a tap once.
+function unlockVideo() {
+  const v = $("summon");
+  v.muted = true;
+  v.src = "media/shikigami/divine-dogs.mp4";
+  v.play().then(() => { v.pause(); v.muted = false; }).catch(() => { v.muted = false; });
+}
+
+// Megumi's videos load in the background as soon as his page opens, so a summon starts at once.
+let preloaded = false;
+function preloadShikigami() {
+  if (preloaded) return;
+  preloaded = true;
+  for (const name of SHIKIGAMI) fetch(`media/shikigami/${slug(name)}.mp4`).catch(() => {});
+}
+
 // ---------- screens ----------
 function show(name) {
   state.screen = name;
@@ -124,6 +141,7 @@ function openCharacter(c) {
   resetDomain();
   state.char = c;
   state.entries = c.signs.map((id) => ({ kind: "domain", id, title: SIGNS[id].name }));
+  if (c.shikigami) preloadShikigami();
   if (c.shikigami) state.entries.push(...SHIKIGAMI.map((name) => ({ kind: "shikigami", id: name, title: name })));
   state.sel = 0;
   document.documentElement.style.setProperty("--accent", c.accent);
@@ -135,7 +153,7 @@ function openCharacter(c) {
     if (e.kind === "shikigami" && (i === 0 || state.entries[i - 1].kind !== "shikigami")) {
       const li = document.createElement("li");
       li.className = "group";
-      li.textContent = "Ten Shadows: hold a sign for a second to summon";
+      li.textContent = "Ten Shadows: pick one, then make its sign";
       list.appendChild(li);
     }
     const li = document.createElement("li");
@@ -166,8 +184,8 @@ function select(i) {
     $("howto-note").textContent = s.note || (s.hands === 2 ? "Use both hands." : "One hand is enough.");
   } else {
     $("howto-title").textContent = e.id;
-    $("howto-steps").innerHTML = `<li>${SHIKIGAMI_HINTS[e.id]}</li>`;
-    $("howto-note").textContent = "The picture shows the sign from the anime. Record your own samples below to make it work that way.";
+    $("howto-steps").innerHTML = `<li>Make the sign from the picture with both hands together, and hold it for a second.</li><li>A simpler way that also works: ${SHIKIGAMI_HINTS[e.id].charAt(0).toLowerCase() + SHIKIGAMI_HINTS[e.id].slice(1)}</li>`;
+    $("howto-note").textContent = "The camera can't tell laced fingers apart well, so the summon is always the one picked here. Recording your own samples below makes it stricter.";
   }
   updateCount();
 }
@@ -327,7 +345,8 @@ function characterFrame(now, W, H, hands, handsPx, g) {
 
   // ----- domain -----
   let sid = null;
-  if (!state.domain && !state.summon && !state.recordUntil) {
+  const picked = state.entries[state.sel];
+  if (!state.domain && !state.summon && !state.recordUntil && picked.kind === "domain") {
     const found = detectDomain(hands, c.signs, domainSamples);
     if (found) { sid = found.id; state.how = found.how; }
   }
@@ -349,7 +368,7 @@ function characterFrame(now, W, H, hands, handsPx, g) {
   if (state.held) {
     const charge = Math.min(1, (now - state.heldSince) / TIMING.HOLD);
     pill(SIGNS[state.held].name, `hold it…  (${state.how})`, charge);
-  } else if (c.shikigami && !state.recordUntil) {
+  } else if ((picked.kind === "shikigami" || state.summon) && !state.recordUntil) {
     updateSummon(now, W, H, hands, handsPx);
   } else {
     $("pill").hidden = true;
@@ -417,11 +436,13 @@ function openDomain(id, now) {
 // ----- Megumi's Ten Shadows: hold a shikigami sign for a second and it is summoned -----
 function updateSummon(now, W, H, hands, handsPx) {
   if (state.summon) {
+    const v = $("summon");
+    if (v.readyState < 3 && now - state.summonAsked < 4) state.summonStart = now;   // still loading: the 5 s start when it plays
     if (now - state.summonStart >= TIMING.SUMMON) { stopSummon(); state.shikiNeedRelease = true; }
     $("pill").hidden = true;
     return;
   }
-  const found = detectShikigami(hands, shikiSamples);
+  const found = matchShikigami(hands, state.entries[state.sel].id, shikiSamples);
   const name = found ? found.id : null;
   if (state.shikiNeedRelease) {
     if (!name) state.shikiNeedRelease = false;
@@ -443,12 +464,14 @@ function updateSummon(now, W, H, hands, handsPx) {
 function startSummon(name, now) {
   state.summon = name;
   state.summonStart = now;
+  state.summonAsked = now;
   state.shikiHeld = null;
   const v = $("summon");
   v.src = `media/shikigami/${slug(name)}.mp4`;
   v.muted = !state.soundOn;
   v.currentTime = 0;
-  v.play().catch(() => {});
+  // if the browser won't play it with sound, play it without rather than not at all
+  v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
   v.classList.add("show");
   const n = $("summon-name");
   n.textContent = name;

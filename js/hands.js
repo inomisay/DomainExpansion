@@ -1,8 +1,6 @@
 // Hand features, sign detection and navigation gestures.
 // Same maths as the Python app: points are 0..1, mirrored like the screen.
 
-import { SHIKIGAMI } from "./data.js";
-
 const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const VECTOR_IDS = [0, 4, 8, 12, 16, 20];
 
@@ -169,42 +167,46 @@ export function detectDomain(hands, ids, samples) {
 }
 
 // ---------- Megumi's shikigami ----------
+// The anime signs lace the fingers together, and a hand tracker reads laced fingers as two fists,
+// so guessing which of the nine signs you mean from the fingers alone lands on Mahoraga most of the time.
+// Instead you pick the shikigami in the list, and the app checks your hands against that one sign:
+// your own samples if you recorded some, else its simple rule, else both hands held together.
 const isOpen = (h) => h.up_count >= 4;
 const isFist = (h) => h.up_count === 0;
 const isPeace = (h) => h.index_up && h.middle_up && !h.ring_up && !h.pinky_up;
 const isPoint = (h) => h.index_up && !h.middle_up && !h.ring_up && !h.pinky_up;
 const isThumbs = (h) => h.thumb_up && !h.index_up && !h.middle_up && !h.ring_up && !h.pinky_up;
 const either = (a, b, f, g) => (f(a) && g(b)) || (f(b) && g(a));
+const pair = (hands, f) => hands.length >= 2 && f(hands[0], hands[1]);
 
-function shikigamiRules(hands) {
-  if (hands.length >= 2) {
-    const [a, b] = hands;
-    if (isFist(a) && isFist(b)) return "Mahoraga";
-    if (a.pinch && b.pinch) return "Toad";
-    if (isOpen(a) && isOpen(b)) return "Divine Dogs";
-    if (isPeace(a) && isPeace(b)) return "Nue";
-    if (either(a, b, isPoint, isOpen)) return "Great Serpent";
-    if (either(a, b, isOpen, isFist)) return "Round Deer";
-    if (either(a, b, (h) => h.pinch, isPoint)) return "Max Elephant";
-    if (either(a, b, isFist, isPoint)) return "Rabbit Escape";
-  }
-  const h = hands.reduce((x, y) => (y.up_count > x.up_count ? y : x));
-  if (h.pinch && h.index_up && h.middle_up) return "Max Elephant";
-  if (isThumbs(h)) return "Piercing Ox";
-  if (h.up_count === 3) return "Rabbit Escape";
-  if (isPoint(h)) return "Great Serpent";
-  if (isPeace(h)) return "Nue";
-  if (isOpen(h)) return "Divine Dogs";
-  if (isFist(h)) return "Mahoraga";
-  return null;
+const SHIKI_RULES = {
+  "Divine Dogs": (hs) => pair(hs, (a, b) => isOpen(a) && isOpen(b)),
+  "Nue": (hs) => pair(hs, (a, b) => isPeace(a) && isPeace(b)),
+  "Max Elephant": (hs) => pair(hs, (a, b) => either(a, b, (h) => h.pinch, isPoint)),
+  "Toad": (hs) => pair(hs, (a, b) => a.pinch && b.pinch),
+  "Great Serpent": (hs) => pair(hs, (a, b) => either(a, b, isPoint, isOpen)),
+  "Rabbit Escape": (hs) => pair(hs, (a, b) => either(a, b, isFist, isPoint)),
+  "Piercing Ox": (hs) => hs.some(isThumbs),
+  "Round Deer": (hs) => pair(hs, (a, b) => either(a, b, isOpen, isFist)),
+  "Mahoraga": (hs) => pair(hs, (a, b) => isFist(a) && isFist(b)),
+};
+
+// Both hands close together, the way every Ten Shadows sign is made
+export function handsTogether(hands) {
+  if (hands.length < 2) return false;
+  const [a, b] = hands;
+  return d(a.points[9], b.points[9]) < 2.2 * ((a.palm + b.palm) / 2);
 }
 
-export function detectShikigami(hands, samples) {
-  if (!hands.length) return null;
-  const m = samples.match(hands, SHIKIGAMI);
-  if (m) return { id: m.id, how: `your sample ${Math.round(m.conf * 100)}%` };
-  const id = shikigamiRules(hands);
-  return id ? { id, how: "built-in rule" } : null;
+export function matchShikigami(hands, name, samples) {
+  if (!hands.length || !name) return null;
+  if (samples.count(name)) {
+    const m = samples.match(hands, [name]);
+    return m ? { id: name, how: `your sample ${Math.round(m.conf * 100)}%` } : null;
+  }
+  if (SHIKI_RULES[name]?.(hands)) return { id: name, how: "built-in rule" };
+  if (handsTogether(hands)) return { id: name, how: "hands together" };
+  return null;
 }
 
 // ---------- moving around: pinch to click, point and hold, swipe left to go back ----------
